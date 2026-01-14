@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sistema de Gestión de Registros</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <!-- jsPDF y xlsx para exportar reportes -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <!-- Estilos para notificación flotante -->
+    <style>
+      .notification-facturado {
+        position: fixed;
+        top: -200px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: white;
+        border: 2px solid #ef4444;
+        border-radius: 12px;
+        padding: 20px 24px;
+        box-shadow: 0 10px 40px rgba(239, 68, 68, 0.3);
+        z-index: 10000;
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+        max-width: 500px;
+        width: 90%;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      .notification-facturado.show {
+        top: 24px;
+      }
+
+      .notification-icon {
+        font-size: 32px;
+        line-height: 1;
+        flex-shrink: 0;
+      }
+
+      .notification-content {
+        flex: 1;
+      }
+
+      .notification-title {
+        font-size: 14px;
+        color: #6b7280;
+        margin-bottom: 4px;
+      }
+
+      .notification-kardex {
+        font-size: 20px;
+        font-weight: 700;
+        color: #ef4444;
+        margin-bottom: 8px;
+        letter-spacing: 0.5px;
+      }
+
+      .notification-message {
+        font-size: 14px;
+        color: #374151;
+        line-height: 1.5;
+      }
+
+      .notification-message strong {
+        color: #1f2937;
+        font-weight: 600;
+      }
+
+      @media (max-width: 640px) {
+        .notification-facturado {
+          max-width: calc(100% - 32px);
+          padding: 16px;
+        }
+
+        .notification-icon {
+          font-size: 28px;
+        }
+
+        .notification-kardex {
+          font-size: 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container-full">
+      <!-- Header -->
+      <header class="header">
+        <div class="header-content">
+          <div class="header-left">
+            <h1 class="title">
+              <img src="logo.png" alt="Logo" class="logo-icon" /> Sistema de
+              Gestión de Registros
+            </h1>
+            <div class="quick-stats" id="quickStats">
+              <span class="stat"
+                >📊 Total: <strong id="totalRecords">0</strong></span
+              >
+              <span class="stat"
+                >📋 En Calificación:
+                <strong id="calificacionCount">0</strong></span
+              >
+              <span class="stat"
+                >✅ Inscritos: <strong id="inscritosCount">0</strong></span
+              >
+              <span class="stat"
+                >⏳ Observados: <strong id="observadosCount">0</strong></span
+              >
+              <span class="stat"
+                >✔️ Liquidados: <strong id="liquidadoCount">0</strong></span
+              >
+              <span class="stat"
+                >❌ Tachado: <strong id="tachadoCount">0</strong></span
+              >
+              <span class="stat">🕐 <span id="lastUpdate">-</span></span>
+            </div>
+          </div>
+          <div class="header-actions">
+            <button class="btn-icon" id="btnRefresh" title="Actualizar datos">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path
+                  d="M15 9C15 12.3137 12.3137 15 9 15C5.68629 15 3 12.3137 3 9C3 5.68629 5.68629 3 9 3C10.3979 3 11.6761 3.48197 12.6667 4.27639M12.6667 4.27639V1.5M12.6667 4.27639H9.93333"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <!-- Botón 1: Síguelo -->
+            <button
+              class="btn-link-external"
+              onclick="window.open('https://sigueloplus.sunarp.gob.pe/siguelo/', '_blank')"
+              title="Abrir Síguelo SUNARP"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M8 1L10.5 6H15L11 9.5L12.5 15L8 11.5L3.5 15L5 9.5L1 6H5.5L8 1Z"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              Síguelo
+            </button>
+
+            <!-- Botón 2: Sid Sunarp -->
+            <button
+              class="btn-link-external"
+              onclick="window.open('https://sprl.sunarp.gob.pe/sprl/ingreso', '_blank')"
+              title="Abrir SID SUNARP"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M8 2V14M2 8H14M13 13L8 8L3 13M13 3L8 8L3 3"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              Sid Sunarp
+            </button>
+
+            <!-- Botón 3: ExtraNet -->
+            <button
+              class="btn-link-external"
+              onclick="window.open('https://sidciudadano.sunarp.gob.pe/sid/sesion.htm', '_blank')"
+              title="Abrir ExtraNet SUNARP"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M8 1C4.13401 1 1 4.13401 1 8C1 11.866 4.13401 15 8 15C11.866 15 15 11.866 15 8C15 4.13401 11.866 1 8 1Z"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                />
+                <path
+                  d="M1 8H15M8 1C9.5 3 10 5.5 10 8C10 10.5 9.5 13 8 15C6.5 13 6 10.5 6 8C6 5.5 6.5 3 8 1Z"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                />
+              </svg>
+              ExtraNet
+            </button>
+            <button class="btn-secondary" id="btnFacturacion">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path
+                  d="M14.25 2.25H3.75C3.33579 2.25 3 2.58579 3 3V15C3 15.4142 3.33579 15.75 3.75 15.75H14.25C14.6642 15.75 15 15.4142 15 15V3C15 2.58579 14.6642 2.25 14.25 2.25Z"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                />
+                <path
+                  d="M6 6H12M6 9H12M6 12H9"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                />
+              </svg>
+              Facturación
+            </button>
+            <!-- BUSCAR ESTA SECCIÓN EN TU index.html (dentro del <header>) -->
+            <!-- Y AGREGAR EL BOTÓN btnLiquidados DESPUÉS de btnFacturacion -
+              <!-- ⭐ AGREGAR ESTE BOTÓN NUEVO ⭐ -->
+            <button class="btn-secondary" id="btnLiquidados">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path
+                  d="M9 2.25C9 2.25 13.5 4.5 13.5 9C13.5 13.5 9 15.75 9 15.75C9 15.75 4.5 13.5 4.5 9C4.5 4.5 9 2.25 9 2.25Z"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M6.75 9L8.25 10.5L11.25 7.5"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              Liquidados
+            </button>
+            <!-- ⭐ FIN DEL BOTÓN NUEVO ⭐ -->
+            <button class="btn-secondary" id="btnReports">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path
+                  d="M3.75 2.25H14.25C14.6642 2.25 15 2.58579 15 3V15C15 15.4142 14.6642 15.75 14.25 15.75H3.75C3.33579 15.75 3 15.4142 3 15V3C3 2.58579 3.33579 2.25 3.75 2.25Z"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                />
+                <path
+                  d="M6 6H12M6 9H12M6 12H9"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                />
+              </svg>
+              Reportes
+            </button>
+            <button class="btn-add" id="btnAdd">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <path
+                  d="M10 4V16M4 10H16"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+              Nuevo Registro
+            </button>
+          </div>
+        </div>
+
+        <button
+          id="btnSalir"
+          class="btn-secondary"
+          onclick="logout()"
+          title="Cerrar Sesión"
+        >
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <path
+              d="M7 16H4C3.46957 16 2.96086 15.7893 2.58579 15.4142C2.21071 15.0391 2 14.5304 2 14V4C2 3.46957 2.21071 2.96086 2.58579 2.58579C2.96086 2.21071 3.46957 2 4 2H7M12 13L16 9M16 9L12 5M16 9H7"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          Salir
+        </button>
+      </header>
+
+      <!-- Filters Bar -->
+      <div class="filters-bar" id="filtersBar" style="display: none">
+        <div class="filters-content">
+          <div class="filter-group">
+            <label>🔍 Búsqueda:</label>
+            <div class="search-input-wrapper-inline">
+              <input type="text" id="searchInput" placeholder="Buscar..." />
+              <button
+                class="btn-clear-inline"
+                id="btnClearSearch"
+                style="display: none"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+
+          <div class="filter-group">
+            <label>📅 Año:</label>
+            <select id="filterYear">
+              <option value="">Todos</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label>📍 Estado:</label>
+            <select id="filterEstado">
+              <option value="">Todos</option>
+              <option value="EN CALIFICACIÓN">EN CALIFICACIÓN</option>
+              <option value="INSCRITO">INSCRITO</option>
+              <option value="OBSERVADO">OBSERVADO</option>
+              <option value="LIQUIDADO">LIQUIDADO</option>
+              <option value="REINGRESO">REINGRESO</option>
+              <option value="TACHADO">TACHADO</option>
+              <option value="PENDIENTE">PENDIENTE</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label>👤 Abogada:</label>
+            <select id="filterAbogada">
+              <option value="">Todas</option>
+            </select>
+          </div>
+
+          <button class="btn-clear-filters" id="btnClearFilters">
+            Limpiar
+          </button>
+
+          <div class="export-group">
+            <button
+              class="btn-export-small"
+              id="btnExportExcel"
+              title="Exportar a Excel"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M9.33333 2H4C3.46957 2 2.96086 2.21071 2.58579 2.58579C2.21071 2.96086 2 3.46957 2 4V12C2 12.5304 2.21071 13.0391 2.58579 13.4142C2.96086 13.7893 3.46957 14 4 14H12C12.5304 14 13.0391 13.7893 13.4142 13.4142C13.7893 13.0391 14 12.5304 14 12V6.66667M9.33333 2L14 6.66667M9.33333 2V6.66667H14"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              class="btn-export-small"
+              id="btnExportPDF"
+              title="Exportar a PDF"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M3.33333 4.66667V2.66667C3.33333 2.29848 3.63181 2 4 2H10.3906C10.5688 2 10.7397 2.07024 10.8647 2.19526L13.4741 4.8047C13.5991 4.9297 13.6693 5.10054 13.6693 5.27881V13.3333C13.6693 13.7015 13.3708 14 13.0026 14H4C3.63181 14 3.33333 13.7015 3.33333 13.3333V11.3333M2 11.3333H8.66667M8.66667 11.3333L6.66667 9.33333M8.66667 11.3333L6.66667 13.3333"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading -->
+      <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <p>Cargando datos...</p>
+      </div>
+
+      <!-- Table Container -->
+      <div class="table-section" id="tableSection" style="display: none">
+        <div class="table-wrapper-full">
+          <table class="data-table" id="dataTable">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div class="empty-state" id="emptyState" style="display: none">
+        <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+          <circle
+            cx="40"
+            cy="40"
+            r="38"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-dasharray="8 8"
+            opacity="0.3"
+          />
+          <path
+            d="M40 25V55M25 40H55"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+        </svg>
+        <h2>No hay datos disponibles</h2>
+        <p>Comienza agregando tu primer registro</p>
+        <button
+          class="btn-add"
+          onclick="document.getElementById('btnAdd').click()"
+        >
+          Agregar Registro
+        </button>
+      </div>
+    </div>
+
+    <!-- Modal Flotante para Agregar/Editar -->
+    <div class="modal" id="modal">
+      <div class="modal-overlay" id="modalOverlay"></div>
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="modalTitle">Nuevo Registro</h2>
+          <button class="btn-close" id="btnClose">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M18 6L6 18M6 6L18 18"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+        <form class="modal-form" id="recordForm">
+          <div id="formFields" class="form-grid"></div>
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" id="btnCancel">
+              Cancelar
+            </button>
+            <button type="submit" class="btn-primary" id="btnSubmit">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path
+                  d="M15 4.5L6.75 12.75L3 9"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              Guardar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal de Reportes MEJORADO -->
+    <div class="modal" id="reportsModal">
+      <div class="modal-overlay" id="reportsOverlay"></div>
+      <div class="modal-content modal-reports-wide">
+        <div class="modal-header">
+          <h2>📊 Generar Reporte</h2>
+          <button class="btn-close" id="btnCloseReports">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M18 6L6 18M6 6L18 18"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+        <div class="reports-content">
+          <!-- Reporte por Rango de Fechas -->
+          <div class="report-section">
+            <h3>📅 Reporte por Rango de Fechas</h3>
+            <div class="report-options-advanced">
+              <div class="form-group">
+                <label>Fecha Inicio</label>
+                <input
+                  type="date"
+                  id="reportFechaInicio"
+                  class="report-input"
+                />
+              </div>
+              <div class="form-group">
+                <label>Fecha Fin</label>
+                <input type="date" id="reportFechaFin" class="report-input" />
+              </div>
+              <div class="form-group">
+                <label>Estado (opcional)</label>
+                <select id="reportFechaEstado" class="report-select">
+                  <option value="">Todos los estados</option>
+                  <option value="EN CALIFICACIÓN">EN CALIFICACIÓN</option>
+                  <option value="INSCRITO">INSCRITO</option>
+                  <option value="OBSERVADO">OBSERVADO</option>
+                  <option value="LIQUIDADO">LIQUIDADO</option>
+                  <option value="REINGRESO">REINGRESO</option>
+                  <option value="TACHADO">TACHADO</option>
+                  <option value="PENDIENTE">PENDIENTE</option>
+                </select>
+              </div>
+              <button class="btn-generate" id="btnGenerateFechaReport">
+                Generar
+              </button>
+            </div>
+          </div>
+
+          <div class="report-divider"></div>
+
+          <!-- Reporte por Abogado -->
+          <div class="report-section">
+            <h3>👤 Reporte por Abogado</h3>
+            <div class="report-options-advanced">
+              <div class="form-group">
+                <label>Abogado/a</label>
+                <select id="reportAbogado" class="report-select">
+                  <option value="">Seleccionar abogado/a...</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Fecha Inicio (opcional)</label>
+                <input
+                  type="date"
+                  id="reportAbogadoFechaInicio"
+                  class="report-input"
+                />
+              </div>
+              <div class="form-group">
+                <label>Fecha Fin (opcional)</label>
+                <input
+                  type="date"
+                  id="reportAbogadoFechaFin"
+                  class="report-input"
+                />
+              </div>
+              <div class="form-group">
+                <label>Estado (opcional)</label>
+                <select id="reportAbogadoEstado" class="report-select">
+                  <option value="">Todos los estados</option>
+                  <option value="EN CALIFICACIÓN">EN CALIFICACIÓN</option>
+                  <option value="INSCRITO">INSCRITO</option>
+                  <option value="OBSERVADO">OBSERVADO</option>
+                  <option value="LIQUIDADO">LIQUIDADO</option>
+                  <option value="REINGRESO">REINGRESO</option>
+                  <option value="TACHADO">TACHADO</option>
+                  <option value="PENDIENTE">PENDIENTE</option>
+                </select>
+              </div>
+              <button class="btn-generate" id="btnGenerateAbogadoReport">
+                Generar
+              </button>
+            </div>
+          </div>
+
+          <div class="report-divider"></div>
+
+          <!-- Reporte por Año -->
+          <div class="report-section">
+            <h3>📅 Reporte por Año</h3>
+            <div class="report-options">
+              <select id="reportYear" class="report-select">
+                <option value="">Seleccionar año...</option>
+              </select>
+              <button class="btn-generate" id="btnGenerateYearReport">
+                Generar
+              </button>
+            </div>
+          </div>
+
+          <div class="report-divider"></div>
+
+          <!-- Reporte por Estado -->
+          <div class="report-section">
+            <h3>📍 Reporte por Estado</h3>
+            <div class="report-options">
+              <select id="reportEstado" class="report-select">
+                <option value="">Seleccionar estado...</option>
+                <option value="EN CALIFICACIÓN">EN CALIFICACIÓN</option>
+                <option value="INSCRITO">INSCRITO</option>
+                <option value="OBSERVADO">OBSERVADO</option>
+                <option value="LIQUIDADO">LIQUIDADO</option>
+                <option value="REINGRESO">REINGRESO</option>
+                <option value="TACHADO">TACHADO</option>
+                <option value="PENDIENTE">PENDIENTE</option>
+              </select>
+              <button class="btn-generate" id="btnGenerateEstadoReport">
+                Generar
+              </button>
+            </div>
+          </div>
+
+          <!-- Vista Previa del Reporte -->
+          <div id="reportPreview" class="report-preview" style="display: none">
+            <h3>Vista Previa del Reporte</h3>
+            <div class="report-info">
+              <p id="reportDescription"></p>
+            </div>
+            <div class="report-stats">
+              <div class="stat-card">
+                <span class="stat-label">Registros</span>
+                <span class="stat-value" id="previewTotal">0</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-label">Monto Total</span>
+                <span class="stat-value" id="previewMonto">S/ 0</span>
+              </div>
+            </div>
+            <div class="report-actions">
+              <button class="btn-export" id="btnDownloadReportExcel">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path
+                    d="M14 10V12.6667C14 13.0203 13.8595 13.3594 13.6095 13.6095C13.3594 13.8595 13.0203 14 12.6667 14H3.33333C2.97971 14 2.64057 13.8595 2.39052 13.6095C2.14048 13.3594 2 13.0203 2 12.6667V10"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M4.66667 6.66667L8 10L11.3333 6.66667"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M8 10V2"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                Excel
+              </button>
+              <button class="btn-export" id="btnDownloadReportPDF">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path
+                    d="M14 10V12.6667C14 13.0203 13.8595 13.3594 13.6095 13.6095C13.3594 13.8595 13.0203 14 12.6667 14H3.33333C2.97971 14 2.64057 13.8595 2.39052 13.6095C2.14048 13.3594 2 13.0203 2 12.6667V10"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M4.66667 6.66667L8 10L11.3333 6.66667"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M8 10V2"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Delete Confirmation Modal -->
+    <div class="modal" id="deleteModal">
+      <div class="modal-overlay"></div>
+      <div class="modal-content modal-small">
+        <div class="modal-header">
+          <h2>¿Eliminar registro?</h2>
+        </div>
+        <div class="modal-body">
+          <p>Esta acción no se puede deshacer.</p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="btnCancelDelete">
+            Cancelar
+          </button>
+          <button type="button" class="btn-danger" id="btnConfirmDelete">
+            Eliminar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Facturación MEJORADO -->
+    <div class="modal" id="facturacionModal">
+      <div class="modal-overlay" id="facturacionOverlay"></div>
+      <div class="modal-content modal-facturacion">
+        <div class="modal-header">
+          <h2>💰 Registro de Facturación</h2>
+          <button class="btn-close" id="btnCloseFacturacion">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M18 6L6 18M6 6L18 18"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+
+        <!-- BANNER DEL TOTAL -->
+        <div class="total-banner">
+          <div class="total-banner-content">
+            <div class="total-info">
+              <span class="total-label">💵 Total Acumulado</span>
+              <span class="total-amount" id="totalBanner">S/ 0.00</span>
+            </div>
+            <div class="total-count">
+              <span id="itemCount">0</span> registros
+            </div>
+          </div>
+        </div>
+
+        <div class="facturacion-content">
+          <div class="facturacion-form-section">
+            <h3>📋 Agregar Registro</h3>
+            <form id="facturacionForm" class="facturacion-form">
+              <div class="form-row">
+                <div class="form-group">
+                  <label
+                    >Número de Kardex <span class="required">*</span></label
+                  >
+                  <input
+                    type="text"
+                    id="factKardex"
+                    placeholder="Ej: 66162"
+                    required
+                  />
+                </div>
+                <div class="form-group">
+                  <label
+                    >Número de Solicitud <span class="required">*</span></label
+                  >
+                  <input
+                    type="text"
+                    id="factRegistro"
+                    placeholder="Ej: 12970567"
+                    required
+                  />
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Cliente <span class="required">*</span></label>
+                <input
+                  type="text"
+                  id="factCliente"
+                  placeholder="Nombre del cliente"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <label>Monto (S/) <span class="required">*</span></label>
+                <input
+                  type="number"
+                  step="0.01"
+                  id="factMonto"
+                  placeholder="0.00"
+                  required
+                />
+              </div>
+              <button type="submit" class="btn-add-item">
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                  <path
+                    d="M9 4V14M4 9H14"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                Agregar a Lista
+              </button>
+            </form>
+          </div>
+
+          <div class="facturacion-list-section">
+            <div class="facturacion-header">
+              <h3>📊 Registros Agregados</h3>
+            </div>
+
+            <div class="facturacion-items" id="facturacionItems">
+              <div class="empty-facturacion">
+                <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r="30"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-dasharray="8 8"
+                    opacity="0.3"
+                  />
+                  <path
+                    d="M32 20V44M20 32H44"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <p>No hay registros agregados</p>
+                <small
+                  >Completa el formulario y presiona "Agregar a Lista"</small
+                >
+              </div>
+            </div>
+
+            <div class="facturacion-actions">
+              <button class="btn-secondary" id="btnLimpiarFacturacion">
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                  <path
+                    d="M2.25 4.5h13.5M6 4.5V3a1.5 1.5 0 011.5-1.5h3A1.5 1.5 0 0112 3v1.5m2.25 0v10.5a1.5 1.5 0 01-1.5 1.5h-7.5a1.5 1.5 0 01-1.5-1.5V4.5h10.5z"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                Limpiar Todo
+              </button>
+              <button class="btn-primary" id="btnEnviarFacturacion">
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                  <path
+                    d="M16.5 1.5L8.25 9.75M16.5 1.5l-5.25 15-3-6.75-6.75-3 15-5.25z"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                Enviar por Correo
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="config.js"></script>
+    <script src="script.js"></script>
+    <!-- ========================================== -->
+    <!-- MODAL DE LIQUIDADOS - AGREGAR ANTES DE </body> -->
+    <!-- ========================================== -->
+
+    <!-- Modal Principal de Liquidados -->
+    <div class="modal" id="liquidadosModal">
+      <div class="modal-overlay" id="liquidadosOverlay"></div>
+      <div class="modal-content modal-liquidados-wide">
+        <div class="modal-header">
+          <h2>📋 Gestión de Liquidados</h2>
+          <button class="btn-close" id="btnCloseLiquidados">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M18 6L6 18M6 6L18 18"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Barra de herramientas -->
+        <div class="liquidados-toolbar">
+          <div class="toolbar-left">
+            <div class="search-input-wrapper-inline">
+              <input
+                type="text"
+                id="searchLiquidados"
+                placeholder="Buscar en liquidados..."
+              />
+            </div>
+            <button
+              class="btn-icon"
+              id="btnRefreshLiquidados"
+              title="Actualizar"
+            >
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path
+                  d="M15 9C15 12.3137 12.3137 15 9 15C5.68629 15 3 12.3137 3 9C3 5.68629 5.68629 3 9 3C10.3979 3 11.6761 3.48197 12.6667 4.27639M12.6667 4.27639V1.5M12.6667 4.27639H9.93333"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
+          <div class="toolbar-right">
+            <button
+              class="btn-export-small"
+              id="btnExportLiquidadosExcel"
+              title="Exportar a Excel"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M9.33333 2H4C3.46957 2 2.96086 2.21071 2.58579 2.58579C2.21071 2.96086 2 3.46957 2 4V12C2 12.5304 2.21071 13.0391 2.58579 13.4142C2.96086 13.7893 3.46957 14 4 14H12C12.5304 14 13.0391 13.7893 13.4142 13.4142C13.7893 13.0391 14 12.5304 14 12V6.66667M9.33333 2L14 6.66667M9.33333 2V6.66667H14"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              class="btn-export-small"
+              id="btnExportLiquidadosPDF"
+              title="Exportar a PDF"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M3.33333 4.66667V2.66667C3.33333 2.29848 3.63181 2 4 2H10.3906C10.5688 2 10.7397 2.07024 10.8647 2.19526L13.4741 4.8047C13.5991 4.9297 13.6693 5.10054 13.6693 5.27881V13.3333C13.6693 13.7015 13.3708 14 13.0026 14H4C3.63181 14 3.33333 13.7015 3.33333 13.3333V11.3333M2 11.3333H8.66667M8.66667 11.3333L6.66667 9.33333M8.66667 11.3333L6.66667 13.3333"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <button class="btn-add" id="btnAddLiquidado">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <path
+                  d="M10 4V16M4 10H16"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+              Nuevo Liquidado
+            </button>
+          </div>
+        </div>
+
+        <!-- Estadísticas rápidas -->
+        <div class="liquidados-stats">
+          <div class="stat-card-small">
+            <span class="stat-label">Total</span>
+            <span class="stat-value" id="totalLiquidados">0</span>
+          </div>
+          <div class="stat-card-small danger">
+            <span class="stat-label">Vencidos</span>
+            <span class="stat-value" id="vencidosCount">0</span>
+          </div>
+          <div class="stat-card-small warning">
+            <span class="stat-label">Urgentes (3 días)</span>
+            <span class="stat-value" id="urgentesCount">0</span>
+          </div>
+          <div class="stat-card-small info">
+            <span class="stat-label">Próximos (5 días)</span>
+            <span class="stat-value" id="proximosCount">0</span>
+          </div>
+        </div>
+
+        <!-- Loading -->
+        <div class="loading" id="liquidadosLoading">
+          <div class="spinner"></div>
+          <p>Cargando liquidados...</p>
+        </div>
+
+        <!-- Tabla de liquidados -->
+        <div class="liquidados-table-section" id="liquidadosTableSection">
+          <div class="table-wrapper-full">
+            <table class="data-table">
+              <thead id="liquidadosTableHead"></thead>
+              <tbody id="liquidadosTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Empty State -->
+        <div
+          class="empty-state"
+          id="liquidadosEmptyState"
+          style="display: none"
+        >
+          <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
+            <circle
+              cx="40"
+              cy="40"
+              r="38"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-dasharray="8 8"
+              opacity="0.3"
+            />
+            <path
+              d="M40 25V55M25 40H55"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+            />
+          </svg>
+          <h2>No hay registros liquidados</h2>
+          <p>Comienza agregando tu primer registro liquidado</p>
+          <button class="btn-add" onclick="openLiquidadoForm()">
+            Agregar Liquidado
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Formulario para Agregar/Editar Liquidado -->
+    <div class="modal" id="liquidadoFormModal">
+      <div class="modal-overlay" id="liquidadoFormOverlay"></div>
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="liquidadoFormTitle">Nuevo Registro Liquidado</h2>
+          <button class="btn-close" id="btnCloseLiquidadoForm">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M18 6L6 18M6 6L18 18"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+        <form class="modal-form" id="liquidadoForm">
+          <div id="liquidadoFormFields" class="form-grid"></div>
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" id="btnCancelLiquidado">
+              Cancelar
+            </button>
+            <button type="submit" class="btn-primary" id="btnSubmitLiquidado">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path
+                  d="M15 4.5L6.75 12.75L3 9"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              Guardar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal de Confirmación de Eliminación para Liquidados -->
+    <div class="modal" id="deleteLiquidadoModal">
+      <div class="modal-overlay"></div>
+      <div class="modal-content modal-small">
+        <div class="modal-header">
+          <h2>¿Eliminar registro liquidado?</h2>
+        </div>
+        <div class="modal-body">
+          <p>Esta acción no se puede deshacer.</p>
+        </div>
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="btn-secondary"
+            id="btnCancelDeleteLiquidado"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn-danger"
+            id="btnConfirmDeleteLiquidado"
+          >
+            Eliminar
+          </button>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
